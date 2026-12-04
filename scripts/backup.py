@@ -51,12 +51,12 @@ def run_script(src, script):
 # --------------------------------------------------------------------------
 # M A K E   B A C K U P
 # --------------------------------------------------------------------------
-def make_backup(archive, root, repo, src):
+def make_backup(archive, root, repo, src, create_opts):
     with cd(src):
         log.info("Creating %s::%s", repo, archive)
         repopath = os.path.join(root, repo)
-        cmd = ["borg", "create", "-x", "--show-rc",
-               repopath + "::" + archive, "."]
+        cmd = ["borg", "create", "-x", "--show-rc"] + create_opts + [
+              repopath + "::" + archive, "."]
         log.debug("Calling '%s'", str(cmd))
         subprocess.check_call(cmd)
 
@@ -111,12 +111,16 @@ if user != getpass.getuser():
 for r in config["global"]["repos"].split():
     try:
         pre_script = None
+        create_opts = ""
         if "pre_script" in config[r]:
             pre_script = config[r]["pre_script"]
+        if "create_opts" in config[r]:
+            create_opts = config[r]["create_opts"]
         repos.append({
             "name" : r,
             "src"  : config[r]["src"],
             "pre_script"  : pre_script,
+            "create_opts"  : create_opts.split(),
             })
     except (configparser.NoSectionError, configparser.NoOptionError) as e:
         print(e, file=sys.stderr)
@@ -130,7 +134,7 @@ status=0
 for r in repos:
     try:
         run_script(r["src"], r["pre_script"])
-        make_backup(archive_name, repo_root, r["name"], r["src"])
+        make_backup(archive_name, repo_root, r["name"], r["src"], r["create_opts"])
         prune_repo(repo_root, r["name"], prune_args)
 
     except subprocess.CalledProcessError as e:
